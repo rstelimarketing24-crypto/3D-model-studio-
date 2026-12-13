@@ -1,0 +1,6 @@
+{
+  "name": "3D Model",
+  "description": "3D Character & Hologram Studio with Tripo3D workflow, multi-view references, 17-bone auto-rigging, mesh optimization, talking hologram mode, and GLB export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

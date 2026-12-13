@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JAJALI AI 3D Maker</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+:root{--bg:#0d1118;--panel:#171e29;--line:#293445;--lime:#b7f34a;--txt:#f5f7fb;--muted:#aab5c5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,sans-serif}
+header{padding:20px 18px;background:linear-gradient(130deg,#1c2939,#10151e);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:20px}.brand span{color:var(--lime)}.sub{color:var(--muted);font-size:12px;margin-top:5px}
+main{padding:16px;max-width:760px;margin:auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 7px}p{color:var(--muted);font-size:13px;line-height:1.5;margin:5px 0 12px}
+button,.filebtn{border:0;border-radius:12px;background:var(--lime);color:#17200c;font-weight:750;padding:12px 14px;display:inline-block;text-align:center}
+input[type=file]{display:none}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;min-width:120px}
+.previewGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{background:#0d131c;border:1px dashed #43516a;border-radius:12px;min-height:115px;overflow:hidden;text-align:center;color:var(--muted);font-size:12px}
+.tile img{width:100%;height:115px;object-fit:contain;display:block}.tile b{display:block;padding:6px}
+#stage{width:100%;height:340px;background:#0b1018;border-radius:13px;position:relative;overflow:hidden}#stage canvas{width:100%!important;height:100%!important;display:block;touch-action:none}
+select{padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c121b;color:#fff;flex:1;min-width:120px}.sec{background:#354255!important;color:#fff!important}.on{outline:2px solid var(--lime)}
+.hint,.status{font-size:12px;color:var(--muted);margin-top:9px;min-height:18px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c121b;color:white}
+.note{border-left:3px solid var(--lime);padding:9px 11px;background:#111a23;border-radius:7px;color:#d8e0ea;font-size:12px;line-height:1.5}
+footer{text-align:center;color:#718096;font-size:11px;padding:10px 20px 25px}
+</style></head><body>
+<header><div class="brand">JAJALI <span>AI</span> · 3D MAKER</div><div class="sub">Image references · GLB preview · Manual workflow</div></header>
+<main>
+<section class="card"><h2>1. Character Reference Images</h2><p>Front, Side और Back की फोटो चुनें। एक साथ कई फोटो चुन सकते हैं।</p>
+<div class="row"><label class="filebtn" for="refs">फोटो चुनें</label><input id="refs" type="file" accept="image/*" multiple>
+<button id="clearRefs" style="background:#354255;color:white">Clear</button></div>
+<div class="previewGrid" id="previews" style="margin-top:12px">
+<div class="tile"><b>Front</b>Not added</div><div class="tile"><b>Side</b>Not added</div><div class="tile"><b>Back</b>Not added</div></div>
+<div class="hint">साफ, पूरी लंबाई वाली तस्वीरें उपयोग करें।</div></section>
+<section class="card"><h2>2. 3D Model Import</h2><p>इस Manual संस्करण में फोटो से अपने-आप 3D mesh नहीं बनता। बाहरी 3D टूल से बनी GLB फाइल यहाँ खोलें।</p>
+<label class="filebtn" for="glb">GLB / GLTF मॉडल चुनें</label><input id="glb" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json">
+<div class="status" id="modelStatus">अभी कोई 3D मॉडल नहीं चुना गया।</div></section>
+<section class="card"><h2>3. 3D Viewer + Auto Rig</h2>
+<div id="stage"></div>
+<div class="row" style="margin-top:10px"><button id="resetView" class="sec">View Reset</button><button id="toggleRotate" class="sec">Rotate ON/OFF</button></div>
+<div class="row" style="margin-top:10px"><select id="bg"><option value="dark">Background: Dark</option><option value="grey">Studio Grey</option><option value="white">White</option><option value="sky">Sky</option><option value="green">Green Screen</option></select><button id="shot" class="sec">📷 Screenshot</button></div>
+<div style="font-size:12px;color:var(--muted);margin-top:8px">Light</div><input type="range" id="lt" min="0" max="6" step=".1" value="2.5" style="width:100%">
+<div style="font-size:12px;color:var(--muted)">Exposure</div><input type="range" id="ex" min=".3" max="2.5" step=".05" value="1" style="width:100%">
+<div style="font-size:12px;color:var(--muted)">Animation Speed</div><input type="range" id="spd" min=".2" max="2.5" step=".1" value="1" style="width:100%">
+<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--muted)"><label><input type="checkbox" id="shd" checked> Shadow</label><label><input type="checkbox" id="grd"> Grid</label><label><input type="checkbox" id="wf"> Wireframe</label></div>
+<p style="margin-top:14px">Auto Rig: मॉडल (सीधे खड़े humanoid) पर 17-bone skeleton और skin weights अपने-आप बनते हैं।</p>
+<div class="row"><select id="pose"><option value="auto">Pose: Auto</option><option value="T">T-Pose</option><option value="A">A-Pose</option></select>
+<button id="autoRig">⚙ Auto Rig करें</button></div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)"><input type="checkbox" id="autoOn" checked> GLB चुनते ही Auto Rig चलाएँ</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px;color:var(--muted)"><input type="checkbox" id="showSk" checked> Skeleton दिखाएँ</label>
+<div class="row" style="margin-top:10px"><button class="sec anim" data-a="Idle">Idle</button><button class="sec anim" data-a="Walk">Walk</button><button class="sec anim" data-a="Wave">Wave</button><button class="sec anim" data-a="Run">Run</button><button class="sec anim" data-a="Jump">Jump</button><button class="sec anim" data-a="Dance">Dance</button><button class="sec anim" data-a="">Stop</button></div>
+<div class="status" id="rigStatus">पहले GLB मॉडल चुनें।</div>
+<h2 style="margin-top:16px">Manual Bone Pose</h2><p>Bone चुनकर slider से हाथ-पैर-सिर खुद मोड़ें। Slider छूते ही animation रुक जाती है।</p>
+<select id="boneSel" style="width:100%;margin-bottom:8px"><option>Auto Rig के बाद bones दिखेंगे</option></select>
+<div style="font-size:12px;color:var(--muted)">X (आगे/पीछे) <b id="vx">0</b>°</div><input type="range" id="sx" min="-180" max="180" value="0" style="width:100%">
+<div style="font-size:12px;color:var(--muted)">Y (घुमाव) <b id="vy">0</b>°</div><input type="range" id="sy" min="-180" max="180" value="0" style="width:100%">
+<div style="font-size:12px;color:var(--muted)">Z (साइड) <b id="vz">0</b>°</div><input type="range" id="sz" min="-180" max="180" value="0" style="width:100%">
+<div class="row" style="margin-top:10px"><button id="resetBone" class="sec">यह Bone Reset</button><button id="resetPose" class="sec">पूरा Pose Reset</button></div></section>
+<section class="card"><h2>4. Character Notes</h2><input id="charName" type="text" value="Nisha" placeholder="Character name">
+<p class="hint">उदाहरण: Nisha – Pink traditional college outfit, long wavy dark hair.</p>
+<div class="note">यह ऐप reference photos दिखाता है। चेहरे की 3D पहचान, auto reconstruction या auto rigging की गारंटी नहीं देता।</div></section>
+<section class="card"><h2>5. Export / Share GLB</h2><p>Auto Rig होने पर rigged GLB (skeleton + animations) शेयर/सेव होगा, वरना original GLB।</p>
+<button id="shareModel" style="width:100%">Rigged GLB Share / Save</button><div class="status" id="shareStatus"></div></section>
+<section class="card"><h2>Manual Workflow</h2><p>Reference Photos → External Image-to-3D Tool → GLB Import → Auto Rig → Animation Preview → Share/Save</p>
+<div class="note">Auto Rig अनुमानित body proportions पर चलता है (सीधे खड़े, सामने देखते, T/A-pose character पर सबसे अच्छा)। उँगलियों/चेहरे की rigging नहीं होती; ज़रूरत हो तो Mixamo/Blender से refine करें।</div><div class="note" style="margin-top:8px">15 MB से कम रखने के लिए textures compress करें और polygon count कम करें। यह ऐप model optimization या skeleton generation नहीं करता।</div></section>
+</main><footer>JAJALI AI · Version 1.1 · Auto Rig</footer>
+<script>
+const refs=document.getElementById('refs'),previews=document.getElementById('previews');let referenceFiles=[],modelFile=null,modelUrl=null;
+function renderRefs(){previews.innerHTML='';const labels=['Front','Side','Back'];for(let i=0;i<3;i++){const t=document.createElement('div');t.className='tile';
+if(referenceFiles[i]){const im=document.createElement('img');im.src=URL.createObjectURL(referenceFiles[i]);t.appendChild(im);const b=document.createElement('b');b.textContent=labels[i]+' · '+referenceFiles[i].name;t.appendChild(b);}
+else{const b=document.createElement('b');b.textContent=labels[i];t.appendChild(b);t.append('Not added');}previews.appendChild(t);}}
+refs.onchange=e=>{referenceFiles=Array.from(e.target.files||[]).slice(0,3);renderRefs();};
+document.getElementById('clearRefs').onclick=()=>{referenceFiles=[];refs.value='';renderRefs();};
+</script>
+<script type="module">
+import*as THREE from 'three';
+import{OrbitControls}from 'three/addons/controls/OrbitControls.js';
+import{RoomEnvironment}from 'three/addons/environments/RoomEnvironment.js';
+import{GLTFLoader}from 'three/addons/loaders/GLTFLoader.js';
+import{GLTFExporter}from 'three/addons/exporters/GLTFExporter.js';
+const $=id=>document.getElementById(id),stage=$('stage'),st=$('rigStatus');
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0b1018);
+const cam=new THREE.PerspectiveCamera(40,1,.01,1000),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(ren.domElement);
+ren.toneMapping=THREE.ACESFilmicToneMapping;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+sc.environment=new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(),.04).texture;
+sc.add(new THREE.HemisphereLight(0xffffff,0x334455,.5));const dl=new THREE.DirectionalLight(0xffffff,2.5);dl.position.set(2,4,3);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);dl.shadow.bias=-.0005;dl.shadow.normalBias=.02;sc.add(dl,dl.target);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShadowMaterial({opacity:.4}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
+const grid=new THREE.GridHelper(1,20,0x445566,0x2a3442);grid.visible=false;sc.add(ground,grid);
+const shade=o=>o.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
+const ctl=new OrbitControls(cam,ren.domElement);ctl.autoRotate=true;ctl.enableDamping=true;
+let model=null,file=null,rig=null,helper=null,mixer=null,clips=[],action=null,home=null;
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const clock=new THREE.Clock();(function loop(){requestAnimationFrame(loop);mixer&&mixer.update(clock.getDelta());ctl.update();ren.render(sc,cam)})();
+function frame(o){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length();
+ home={c,d:r*.9};ground.scale.setScalar(r*4);grid.scale.setScalar(r*2);ground.position.set(c.x,b.min.y,c.z);grid.position.copy(ground.position);
+ dl.position.set(c.x+r*.8,b.max.y+r,c.z+r);dl.target.position.copy(c);const k=dl.shadow.camera;k.left=k.bottom=-r;k.right=k.top=r;k.near=.01;k.far=r*5;k.updateProjectionMatrix();resetView()}
+function resetView(){if(!home)return;ctl.target.copy(home.c);cam.position.set(home.c.x,home.c.y+home.d*.15,home.c.z+home.d);cam.near=home.d/100;cam.far=home.d*100;cam.updateProjectionMatrix()}
+$('resetView').onclick=resetView;$('toggleRotate').onclick=()=>ctl.autoRotate=!ctl.autoRotate;
+function clearAll(){[model,rig,helper].forEach(o=>o&&sc.remove(o));model=rig=helper=mixer=action=null;clips=[]}
+$('glb').onchange=async e=>{file=e.target.files&&e.target.files[0];if(!file)return;
+ $('modelStatus').textContent='Loading: '+file.name+' · '+(file.size/1048576).toFixed(2)+' MB';
+ try{const url=URL.createObjectURL(file),g=await new GLTFLoader().loadAsync(url);URL.revokeObjectURL(url);
+  clearAll();model=g.scene;shade(model);sc.add(model);frame(model);$('modelStatus').textContent='Loaded: '+file.name+' · '+(file.size/1048576).toFixed(2)+' MB';
+  st.textContent='मॉडल लोड हुआ।';if($('autoOn').checked)autoRig();}
+ catch(err){$('modelStatus').textContent='मॉडल नहीं खुला: '+err.message}};
+$('autoRig').onclick=autoRig;
+function autoRig(){
+ if(!model){st.textContent='पहले GLB मॉडल चुनें।';return}
+ st.textContent='Auto Rig चल रहा है…';
+ setTimeout(()=>{try{build();}catch(err){st.textContent='Rig फेल: '+err.message;console.error(err)}},30)}
+function build(){
+ if(rig){sc.remove(rig);helper&&sc.remove(helper)}
+ model.visible=true;model.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(model),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
+ const H=sz.y,minY=box.min.y,cx=ct.x,cz=ct.z,Y=f=>minY+f*H;
+ let pose=$('pose').value;if(pose==='auto')pose=sz.x/H>.75?'T':'A';
+ const V=(x,y,z)=>new THREE.Vector3(x,y,z),P={};
+ P.hips=V(cx,Y(.53),cz);P.spine=V(cx,Y(.60),cz);P.chest=V(cx,Y(.70),cz);P.neck=V(cx,Y(.82),cz);P.head=V(cx,Y(.87),cz);P.top=V(cx,Y(1),cz);
+ const ang=(pose==='T'?0:40)*Math.PI/180,L={uarm:.17*H,farm:.15*H,hand:.08*H};
+ const bones=[['hips',null,P.hips],['spine','hips',P.spine],['chest','spine',P.chest],['neck','chest',P.neck],['head','neck',P.head]];
+ const seg=[['hips',P.hips,P.spine],['spine',P.spine,P.chest],['chest',P.chest,P.neck],['neck',P.neck,P.head],['head',P.head,P.top]];
+ for(const [S,sg] of [['L',1],['R',-1]]){
+  const d=V(sg*Math.cos(ang),-Math.sin(ang),0),sh=V(cx+sg*.09*H,Y(.80),cz),el=sh.clone().addScaledVector(d,L.uarm),wr=el.clone().addScaledVector(d,L.farm),tp=wr.clone().addScaledVector(d,L.hand);
+  const hj=V(cx+sg*.055*H,Y(.50),cz),kn=V(hj.x,Y(.28),cz),an=V(hj.x,Y(.05),cz),to=V(hj.x,Y(.02),cz+.07*H);
+  bones.push(['uarm'+S,'chest',sh],['farm'+S,'uarm'+S,el],['hand'+S,'farm'+S,wr],['thigh'+S,'hips',hj],['shin'+S,'thigh'+S,kn],['foot'+S,'shin'+S,an]);
+  seg.push(['chest',P.neck,sh],['uarm'+S,sh,el],['farm'+S,el,wr],['hand'+S,wr,tp],['hips',P.hips,hj],['thigh'+S,hj,kn],['shin'+S,kn,an],['foot'+S,an,to])}
+ const bm={},list=[];
+ for(const [n,p,pos] of bones){const b=new THREE.Bone();b.name=n;b.userData.w=pos;b.position.copy(p?pos.clone().sub(bm[p].userData.w):pos);bm[n]=b;list.push(b);p&&bm[p].add(b)}
+ const root=new THREE.Group();root.name='Rig';root.add(bm.hips);root.updateMatrixWorld(true);
+ const skel=new THREE.Skeleton(list),idx=list.map(b=>b.name),tmp=new THREE.Vector3(),cp=new THREE.Vector3(),ln=new THREE.Line3(),eps=H*.002;
+ model.traverse(m=>{if(!m.isMesh)return;const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);
+  ['skinIndex','skinWeight'].forEach(k=>g.deleteAttribute(k));
+  const pos=g.attributes.position,n=pos.count,si=new Uint16Array(n*4),sw=new Float32Array(n*4);
+  for(let i=0;i<n;i++){tmp.fromBufferAttribute(pos,i);const best={};
+   for(const [bn,a,b] of seg){ln.set(a,b);ln.closestPointToPoint(tmp,true,cp);const d=cp.distanceTo(tmp);if(!(bn in best)||d<best[bn])best[bn]=d}
+   const top=Object.entries(best).sort((x,y)=>x[1]-y[1]).slice(0,2),w=top.map(t=>1/Math.pow(t[1]+eps,3)),t=w[0]+w[1];
+   for(let k=0;k<2;k++){si[i*4+k]=idx.indexOf(top[k][0]);sw[i*4+k]=w[k]/t}}
+  g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+  const sm=new THREE.SkinnedMesh(g,m.material);sm.name=m.name||'Body';sm.frustumCulled=false;root.add(sm);sm.bind(skel,new THREE.Matrix4())});
+ model.visible=false;rig=root;shade(rig);sc.add(rig);
+ helper=new THREE.SkeletonHelper(root);helper.material.depthTest=false;helper.visible=$('showSk').checked;helper.renderOrder=9;sc.add(helper);
+ mixer=new THREE.AnimationMixer(rig);mixer.timeScale=+$('spd').value;clips=makeClips(H);
+ st.textContent='✅ Auto Rig पूरा ('+pose+'-pose, '+list.length+' bones)। नीचे Animation चुनें।';fillBones();play('Idle')}
+const sel=$('boneSel'),sl={x:$('sx'),y:$('sy'),z:$('sz')},dg=r=>Math.round(r*180/Math.PI);
+function fillBones(){sel.innerHTML='';rig.traverse(o=>{if(o.isBone){const e=document.createElement('option');e.value=o.name;e.textContent=o.name;sel.appendChild(e)}});syncSl()}
+const curBone=()=>rig&&rig.getObjectByName(sel.value);
+function syncSl(){const b=curBone();if(!b)return;['x','y','z'].forEach(k=>{sl[k].value=dg(b.rotation[k]);$('v'+k).textContent=dg(b.rotation[k])})}
+sel.onchange=syncSl;
+['x','y','z'].forEach(k=>sl[k].oninput=()=>{const b=curBone();if(!b)return;if(action){play('');}
+ b.rotation.set(sl.x.value*Math.PI/180,sl.y.value*Math.PI/180,sl.z.value*Math.PI/180);['x','y','z'].forEach(q=>$('v'+q).textContent=sl[q].value)});
+$('resetBone').onclick=()=>{const b=curBone();if(b){b.rotation.set(0,0,0);syncSl()}};
+$('resetPose').onclick=()=>{if(!rig)return;rig.traverse(o=>o.isBone&&o.quaternion.identity());syncSl()};
+const BG={dark:0x0b1018,grey:0x8a929c,white:0xf2f4f7,green:0x1f6f4a,sky:0x9cc7ea};
+$('bg').onchange=e=>sc.background.set(BG[e.target.value]);
+$('lt').oninput=e=>dl.intensity=+e.target.value;$('ex').oninput=e=>ren.toneMappingExposure=+e.target.value;
+$('spd').oninput=e=>mixer&&(mixer.timeScale=+e.target.value);
+$('shd').onchange=e=>{ground.visible=e.target.checked;ren.shadowMap.enabled=e.target.checked;sc.traverse(o=>o.material&&[].concat(o.material).forEach(m=>m.needsUpdate=true))};
+$('grd').onchange=e=>grid.visible=e.target.checked;
+$('wf').onchange=e=>[model,rig].forEach(o=>o&&o.traverse(m=>{if(m.isMesh)[].concat(m.material).forEach(x=>x.wireframe=e.target.checked)}));
+$('shot').onclick=()=>{ren.render(sc,cam);ren.domElement.toBlob(async b=>{const f=new File([b],($('charName').value||'model')+'_view.png',{type:'image/png'});
+ try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}catch(e){}})};
+$('showSk').onchange=e=>helper&&(helper.visible=e.target.checked);
+function makeClips(H){
+ const Q=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)),pose=$('pose').value,T=1;
+ const bl=[];rig.traverse(o=>o.isBone&&bl.push(o.name));
+ const mk=(name,dur,fn)=>{const N=24,times=[],q={},hy=[];bl.forEach(b=>q[b]=[]);const hb=rig.getObjectByName('hips').position;
+  for(let i=0;i<=N;i++){const t=i/N*dur,ph=i/N*2*Math.PI,r=fn(ph,t);times.push(t);
+   bl.forEach(b=>q[b].push(...Q(...(r[b]||[0,0,0])).toArray()));hy.push(hb.x,hb.y+(r.y||0)*H,hb.z)}
+  const tr=bl.map(b=>new THREE.QuaternionKeyframeTrack(b+'.quaternion',times,q[b]));tr.push(new THREE.VectorKeyframeTrack('hips.position',times,hy));
+  return new THREE.AnimationClip(name,dur,tr)},s=Math.sin,c=Math.cos;
+ const lift=-(pose==='T'?1.0:2.0);
+ return[
+  mk('Idle',3,p=>({chest:[.02*s(p),0,0],head:[0,.1*s(p),0],uarmL:[0,0,.03*s(p)],uarmR:[0,0,-.03*s(p)],y:.002*s(p*2)})),
+  mk('Walk',1,p=>({thighL:[-.5*s(p),0,0],thighR:[.5*s(p),0,0],shinL:[.5*Math.max(0,c(p)),0,0],shinR:[.5*Math.max(0,-c(p)),0,0],
+   uarmL:[.4*s(p),0,0],uarmR:[-.4*s(p),0,0],chest:[0,.08*s(p),0],y:.012*Math.abs(c(p))})),
+  mk('Run',.6,p=>({thighL:[-.9*s(p),0,0],thighR:[.9*s(p),0,0],shinL:[1*Math.max(0,c(p)),0,0],shinR:[1*Math.max(0,-c(p)),0,0],
+   uarmL:[.8*s(p),0,0],uarmR:[-.8*s(p),0,0],farmL:[-1,0,0],farmR:[-1,0,0],chest:[.15,.1*s(p),0],y:.02*Math.abs(c(p))})),
+  mk('Jump',1.2,p=>{const a=Math.max(0,s(p)),k=Math.max(0,-s(p)),z=(pose==='T'?.6:1.2)*a;return{thighL:[-.6*k,0,0],thighR:[-.6*k,0,0],shinL:[.9*k,0,0],shinR:[.9*k,0,0],chest:[.2*k,0,0],uarmL:[0,0,z],uarmR:[0,0,-z],y:.1*a-.04*k}}),
+  mk('Dance',2,p=>{const l=(pose==='T'?.8:1.6)+.3*s(2*p);return{hips:[0,.25*s(p),0],chest:[0,-.2*s(p),0],head:[0,0,.15*s(2*p)],uarmL:[0,0,l],uarmR:[0,0,-l],farmL:[0,0,.5*s(2*p)],farmR:[0,0,-.5*s(2*p)],shinL:[.3*Math.abs(s(p)),0,0],shinR:[.3*Math.abs(c(p)),0,0],y:.012*Math.abs(s(2*p))}}),
+  mk('Wave',2,p=>({uarmR:[0,0,lift],farmR:[0,0,.5*s(p*3)],head:[0,-.1,0],chest:[0,-.05,0]}))]}
+function play(n){if(!mixer)return;action&&action.fadeOut(.2);action=null;
+ document.querySelectorAll('.anim').forEach(b=>b.classList.toggle('on',b.dataset.a===n&&n));
+ if(!n){mixer.stopAllAction();rig.traverse(o=>o.isBone&&o.quaternion.identity());return}
+ action=mixer.clipAction(clips.find(c=>c.name===n)).reset().fadeIn(.2).play()}
+document.querySelectorAll('.anim').forEach(b=>b.onclick=()=>mixer?play(b.dataset.a):st.textContent='पहले Auto Rig करें।');
+$('shareModel').onclick=async()=>{const s=$('shareStatus');if(!file){s.textContent='पहले GLB मॉडल चुनें।';return}
+ try{let blob=file,nm=file.name;
+  if(rig){s.textContent='Rigged GLB बन रहा है…';const wasV=helper.visible;helper.visible=false;
+   const buf=await new Promise((ok,no)=>new GLTFExporter().parse(rig,ok,no,{binary:true,animations:clips}));helper.visible=wasV;
+   blob=new Blob([buf],{type:'model/gltf-binary'});nm=nm.replace(/\.(glb|gltf)$/i,'')+'_rigged.glb'}
+  const f=new File([blob],nm,{type:'model/gltf-binary'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:$('charName').value+' 3D Model'});s.textContent='Share sheet खुल गया।'}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nm;a.click();s.textContent='Download शुरू किया गया।'}}
+ catch(err){s.textContent='Share रद्द/उपलब्ध नहीं: '+err.message}};
+</script></body></html>
